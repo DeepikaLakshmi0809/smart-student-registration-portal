@@ -1,0 +1,15 @@
+{
+  "name": "smart-student-portal-functions",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "admin:grant": "node scripts/grantAdminClaim.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  }
+}

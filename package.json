@@ -1,0 +1,20 @@
+{
+  "name": "smart-student-registration-portal",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "preview": "npm run preview -w frontend"
+  },
+  "dependencies": {
+    "approve": "^0.0.12",
+    "core-js": "^3.51.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  }
+}

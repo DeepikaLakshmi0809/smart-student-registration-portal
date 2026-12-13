@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+
+    function isActiveStudent(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.get('accountStatus', 'active') != 'deleted';
+    }
+
+    function profileIsActive(uid) {
+      return !exists(/databases/$(database)/documents/users/$(uid))
+        || get(/databases/$(database)/documents/users/$(uid)).data.get('accountStatus', 'active') != 'deleted';
+    }
+
+    function canReadOwnStudentRecord() {
+      return signedIn()
+        && isActiveStudent(request.auth.uid)
+        && resource.data.studentUid == request.auth.uid;
+    }
+
+    function notificationVisibleToStudent(notification) {
+      return signedIn()
+        && isActiveStudent(request.auth.uid)
+        && (
+          notification.get('audience', '') == 'all'
+          || notification.get('recipientUid', '') == request.auth.uid
+          || notification.get('studentUid', '') == request.auth.uid
+        );
+    }
+
+    function timetableVisibleToStudent(schedule) {
+      return signedIn()
+        && isActiveStudent(request.auth.uid)
+        && (
+          schedule.get('audience', '') == 'all'
+          || schedule.get('studentUid', '') == request.auth.uid
+        );
+    }
+
+    match /users/{uid} {
+      allow get: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == uid
+        && profileIsActive(uid)
+      );
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.role == 'student'
+        && request.resource.data.registrationStatus == 'pending'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.studentId is string
+        && request.resource.data.keys().hasOnly([
+          'name', 'email', 'phone', 'dateOfBirth', 'gender', 'address',
+          'department', 'course', 'academicYear', 'semester', 'studentId',
+          'role', 'registrationStatus', 'createdAt'
+        ])
+      );
+
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.auth.uid == uid
+        && resource.data.get('accountStatus', 'active') != 'deleted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'phone', 'address', 'profilePicturePath', 'updatedAt'
+        ])
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.registrationStatus == resource.data.registrationStatus
+        && request.resource.data.email == resource.data.email
+      );
+
+      allow delete: if isAdmin();
+
+      match /academicRecords/{recordId} {
+        allow read: if isAdmin() || isActiveStudent(uid);
+        allow create, update, delete: if isAdmin();
+      }
+
+      match /attendance/{attendanceId} {
+        allow read: if isAdmin() || isActiveStudent(uid);
+        allow create, update, delete: if isAdmin();
+      }
+
+      match /notificationReads/{notificationId} {
+        allow read: if isAdmin() || isActiveStudent(uid);
+        allow create, update: if isActiveStudent(uid)
+          && exists(/databases/$(database)/documents/notifications/$(notificationId))
+          && notificationVisibleToStudent(
+            get(/databases/$(database)/documents/notifications/$(notificationId)).data
+          )
+          && request.resource.data.keys().hasOnly(['readAt'])
+          && request.resource.data.readAt is timestamp;
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /academicRecords/{recordId} {
+      allow read: if isAdmin() || canReadOwnStudentRecord();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if isAdmin() || canReadOwnStudentRecord();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || notificationVisibleToStudent(resource.data);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /timetable/{entryId} {
+      allow read: if isAdmin() || timetableVisibleToStudent(resource.data);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
