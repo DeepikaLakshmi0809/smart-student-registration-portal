@@ -99,7 +99,7 @@ export function AuthProvider({ children }) {
     return { user: toPortalUser(result.user, studentData, false), studentId };
   };
 
-  const signIn = async (credentials) => {
+  const signInWithRole = async (credentials, requiredRole) => {
     const result = await signInWithEmailAndPassword(
       auth,
       credentials.email.trim().toLowerCase(),
@@ -113,13 +113,16 @@ export function AuthProvider({ children }) {
       const isAdmin = token.claims.admin === true;
       const profile = profileSnapshot.exists() ? profileSnapshot.data() : {};
 
-      if (isAdmin || !profileSnapshot.exists()
-        || profile.role !== 'student'
-        || profile.accountStatus === 'deleted') {
+      const isStudent = !isAdmin
+        && profileSnapshot.exists()
+        && profile.role === 'student'
+        && profile.accountStatus !== 'deleted';
+      if ((requiredRole === 'admin' && !isAdmin)
+        || (requiredRole === 'student' && !isStudent)) {
         throw new Error('You do not have access to this login.');
       }
 
-      const userData = toPortalUser(result.user, profile, false);
+      const userData = toPortalUser(result.user, profile, isAdmin);
       setUser(userData);
       return userData;
     } catch (error) {
@@ -129,13 +132,16 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const signIn = (credentials) => signInWithRole(credentials, 'student');
+  const signInAdmin = (credentials) => signInWithRole(credentials, 'admin');
+
   const signOut = async () => {
     await firebaseSignOut(auth);
     setUser(null);
   };
 
   const value = useMemo(
-    () => ({ user, loading, signIn, signOut, registerStudent, setUser }),
+    () => ({ user, loading, signIn, signInAdmin, signOut, registerStudent, setUser }),
     [user, loading]
   );
 

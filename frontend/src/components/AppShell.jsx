@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useDemoAdmin } from '../context/DemoAdminContext';
 
 const studentLinks = [
   ['/dashboard', 'grid-1x2', 'Dashboard'],
@@ -23,20 +22,14 @@ const adminLinks = [
 
 export function AppShell() {
   const { user, signOut } = useAuth();
-  const { demoAdmin, isDemoAdmin, endDemoSession } = useDemoAdmin();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const activeUser = isDemoAdmin ? demoAdmin : user;
-  const isAdmin = isDemoAdmin || user?.role === 'admin';
+  const activeUser = user;
+  const isAdmin = user?.role === 'admin';
   const links = isAdmin ? adminLinks : studentLinks;
   const logout = async () => {
-    if (isDemoAdmin) {
-      endDemoSession();
-      navigate('/admin/login', { replace: true });
-      return;
-    }
     await signOut();
-    navigate('/login', { replace: true });
+    navigate(isAdmin ? '/admin/login' : '/login', { replace: true });
   };
 
   return (

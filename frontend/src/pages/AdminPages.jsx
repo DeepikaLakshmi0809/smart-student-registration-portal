@@ -30,15 +30,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { EmptyState, Loading, Notice, PageTitle, SectionHeading, StatusBadge } from '../components/Ui';
 import { auth, db, functions } from '../firebase/config';
-import { useDemoAdmin } from '../context/DemoAdminContext';
 import { useAuth } from '../context/AuthContext';
-import {
-  DemoAcademicManagementPage,
-  DemoAdminDashboardPage,
-  DemoApprovalsPage,
-  DemoReportsPage,
-  DemoStudentsPage
-} from './DemoAdminPages';
 import {
   FirebaseRegistrationApprovalsPage,
   FirebaseStudentDirectoryPage
@@ -1281,38 +1273,31 @@ function FirebaseReportsPage() {
 
 export function AdminDashboardPage() {
   const { user } = useAuth();
-  const { demoAdmin, isDemoAdmin } = useDemoAdmin();
-  const admin = isDemoAdmin ? demoAdmin : user;
-  const adminName = typeof admin?.name === 'string' && admin.name.trim() ? admin.name : 'Administrator';
-  const adminRole = admin?.role === 'admin' ? 'Administrator' : admin?.role || 'Administrator';
-  const adminEmail = isDemoAdmin ? demoAdmin?.email : auth.currentUser?.email || user?.email;
+  const adminName = typeof user?.name === 'string' && user.name.trim() ? user.name : 'Administrator';
+  const adminEmail = auth.currentUser?.email || user?.email;
   return <>
     <section className="content-card admin-profile-strip" aria-label="Administrator details">
       <span className="admin-profile-avatar">{adminName.slice(0, 1).toUpperCase()}</span>
       <div className="admin-profile-copy"><small>ADMINISTRATOR DETAILS</small><strong>{adminName}</strong><span>{adminEmail || 'Email unavailable'}</span></div>
-      <span className="admin-profile-role"><i className="bi bi-shield-check" /> {adminRole}</span>
+      <span className="admin-profile-role"><i className="bi bi-shield-check" /> Administrator</span>
     </section>
-    {isDemoAdmin ? <DemoAdminDashboardPage /> : <FirebaseAdminDashboardPage />}
+    <FirebaseAdminDashboardPage />
   </>;
 }
 
 export function StudentsPage() {
-  const { isDemoAdmin } = useDemoAdmin();
-  return isDemoAdmin ? <DemoStudentsPage /> : <FirebaseStudentDirectoryPage />;
+  return <FirebaseStudentDirectoryPage />;
 }
 
 export function ApprovalsPage() {
-  const { isDemoAdmin } = useDemoAdmin();
-  return isDemoAdmin ? <DemoApprovalsPage /> : <FirebaseRegistrationApprovalsPage />;
+  return <FirebaseRegistrationApprovalsPage />;
 }
 
 export function AcademicManagementPage() {
-  const { isDemoAdmin } = useDemoAdmin();
-  return isDemoAdmin ? <DemoAcademicManagementPage /> : <FirebaseAcademicManagementPage />;
+  return <FirebaseAcademicManagementPage />;
 }
 
 export function ReportsPage() {
-  const { isDemoAdmin } = useDemoAdmin();
-  return isDemoAdmin ? <DemoReportsPage /> : <FirebaseReportsPage />;
+  return <FirebaseReportsPage />;
 }
 

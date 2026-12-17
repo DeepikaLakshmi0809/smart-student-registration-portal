@@ -2,7 +2,7 @@
 
 A React/Vite student portal for SRKR Engineering College. Firebase Authentication handles accounts, Cloud Firestore stores portal data, Firebase Storage stores private profile photos, and a callable Cloud Function performs privileged student-account deletion. The old Express/MongoDB backend is not started or used by the portal.
 
-In local development, the administrator sign-in opens the mock administrator workspace using the existing email/password form. It is not Firebase administrator authentication and is disabled outside the development build. Firebase Authentication, Firestore, and Storage continue to power student features.
+Student and administrator accounts both authenticate with Firebase Authentication. Administrator access requires a trusted Firebase Authentication custom claim (`admin: true`); Firestore rules and privileged Cloud Functions independently enforce that claim. Administrator accounts must be provisioned by a trusted operator; public student registration cannot grant the claim.
 
 ## Run the web app
 
@@ -36,6 +36,12 @@ Requirements: Node.js 20+ and npm.
 
    Vite prints the local URL. Build and preview with `npm run build` and `npm run preview`.
 
+## Deploy the web app to Vercel
+
+The root `vercel.json` builds the Vite workspace and rewrites client-side routes to the app entry point. Set the Vercel project Root Directory to the repository root, Build Command to `npm run build`, and Output Directory to `frontend/dist`. Add the six `VITE_FIREBASE_*` settings listed above to the Vercel Production environment (and Preview if needed), then redeploy after changing them.
+
+The web app uses the Firebase SDK directly; it has no separate API base URL and does not call the legacy Express backend. Therefore, no API URL or Express CORS setting is needed for this Vercel deployment. Firebase Authentication's authorized domains must include the deployed Vercel domain. The `VITE_FIREBASE_*` values are public Firebase client configuration, not private server credentials.
+
 ## Deploy Firebase rules and functions
 
 The root `firebase.json` maps Firestore, Storage, and Functions to their local configuration. Deployment is separate from local administrator provisioning. After reviewing and approving a deployment, install Firebase CLI and authenticate:
@@ -68,13 +74,13 @@ The local Admin SDK script grants the custom claim to one existing Firebase Auth
    ```
 
    Review the displayed project, UID, and email, then type the exact UID at the prompt. The command changes the live Authentication custom claim only when confirmed.
-4. The custom claim is used only for trusted backend operations; it does not enable administrator sign-in on the website. Clean up the project variable when done:
+4. The custom claim enables administrator sign-in and privileged Firebase access. Clean up the project variable when done:
 
    ```powershell
    Remove-Item Env:FIREBASE_PROJECT_ID
    ```
 
-The custom claim is the authorization source; changing `users/{uid}.role` in Firestore cannot grant admin access. Public student registration is restricted by rules to creating a `student` profile with pending status. Do not run this provisioning command until the target UID and project have been verified and provisioning is approved.
+The custom claim is the authorization source for administrator sign-in and privileged Firebase operations; changing `users/{uid}.role` in Firestore cannot grant admin access. After granting the claim, sign out and back in so Firebase Authentication issues a token containing the updated claim. Public student registration is restricted by rules to creating a `student` profile with pending status. Do not run this provisioning command until the target UID and project have been verified and provisioning is approved.
 
 ## Firestore data model
 
@@ -88,7 +94,7 @@ The custom claim is the authorization source; changing `users/{uid}.role` in Fir
 
 Students can read only their own profile, academic records, attendance, notification-read markers, and profile photo. Academic and attendance access is scoped by `users/{request.auth.uid}/...`; only custom-claim admins can create or update these records. Students cannot update registration status, marks, grades, attendance, or notification data. Signed-in active students can read broadcast notifications (`audience: "all"`) and notices addressed to their UID, plus broadcast or UID-addressed timetable entries.
 
-The local administrator workspace uses mock data for the dashboard, student directory, approvals, academic records, attendance, and notifications. It does not modify Firestore. Firestore rules and trusted custom claims remain in place for privileged backend operations. Student registration and student pages continue to use Firebase Authentication and Firestore.
+The administrator workspace reads and updates Firebase data. Firestore rules require the administrator custom claim for privileged reads and writes, and the `removeStudent` Cloud Function independently checks the claim before deleting an account. The frontend role check only controls navigation; it is not the authorization boundary. Student registration and student pages continue to use Firebase Authentication and Firestore.
 
 The student portal includes protected Dashboard, My Profile, Academic Records, Attendance, Notifications, Registration Status, Timetable, and Settings pages. Notification read state is stored per student under that student's profile. Student logout clears Firebase authentication and redirects to `/login`. The student timetable remains available; the admin timetable management section and route have been removed. Existing timetable documents are not deleted.
 
@@ -100,7 +106,7 @@ When a student has no matching Firestore rows for academic records or attendance
 
 ### Populating the student portal
 
-The administrator workspace is a local mock interface and does not insert or edit Firestore records. Student pages display live data from their Firebase UID-scoped records; populate those records through a trusted server-side process.
+Student pages display live data from their Firebase UID-scoped records; populate those records through the administrator workspace or another trusted server-side process.
 
 The student pages listen to the student's UID subcollections and label Firestore demonstration content so it is not mistaken for verified academic information. Administrators can use a trusted server-side process to edit records and notifications.
 

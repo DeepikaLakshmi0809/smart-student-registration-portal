@@ -1,16 +1,9 @@
 
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useDemoAdmin } from '../context/DemoAdminContext';
 
 export default function ProtectedRoute({ role }) {
   const { user, loading } = useAuth();
-  const { isDemoAdmin } = useDemoAdmin();
-
-  if (role === 'admin' && isDemoAdmin) return <Outlet />;
-  if (role === 'student' && isDemoAdmin) {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
 
   // Wait until Firebase checks the login status
   if (loading) {
@@ -25,10 +18,6 @@ export default function ProtectedRoute({ role }) {
         replace
       />
     );
-  }
-
-  if (role === 'admin') {
-    return <Navigate to="/admin/login" replace />;
   }
 
   // Check the user's role

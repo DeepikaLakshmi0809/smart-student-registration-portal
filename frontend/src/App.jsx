@@ -2,15 +2,12 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import ProtectedRoute from './components/ProtectedRoute';
 import { useAuth } from './context/AuthContext';
-import { useDemoAdmin } from './context/DemoAdminContext';
 import { AcademicManagementPage, AdminDashboardPage, ApprovalsPage, ReportsPage, StudentsPage } from './pages/AdminPages';
 import { ForgotPasswordPage, HomePage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailPage } from './pages/PublicPages';
 import { AttendancePage, NotificationsPage, ProfilePage, RecordsPage, RegistrationStatusPage, SettingsPage, StudentDashboardPage, TimetablePage } from './pages/StudentPages';
 
 function HomeRedirect() {
   const { user } = useAuth();
-  const { isDemoAdmin } = useDemoAdmin();
-  if (isDemoAdmin) return <Navigate to="/admin/dashboard" replace />;
   return user ? <Navigate to={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'} replace /> : <HomePage />;
 }
 

@@ -6,7 +6,6 @@ import {
   sendPasswordResetEmail
 } from 'firebase/auth';
 import { useAuth } from '../context/AuthContext';
-import { useDemoAdmin } from '../context/DemoAdminContext';
 import { Notice } from '../components/Ui';
 import { auth } from '../firebase/config';
 
@@ -42,8 +41,7 @@ export function HomePage() {
 }
 
 export function LoginPage({ admin = false }) {
-  const { signIn, signOut } = useAuth();
-  const { startDemoSession } = useDemoAdmin();
+  const { signIn, signInAdmin } = useAuth();
   const navigate = useNavigate();
   const [values, setValues] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -54,20 +52,7 @@ export function LoginPage({ admin = false }) {
     setError('');
     setBusy(true);
     try {
-      if (admin) {
-        if (!import.meta.env.DEV) {
-          throw new Error('Administrator sign in is available in the local development environment only.');
-        }
-        const email = values.email.trim();
-        if (!email || !values.password.trim()) {
-          throw new Error('Enter a non-empty email and password to continue.');
-        }
-        await signOut();
-        startDemoSession(email);
-        navigate('/admin/dashboard', { replace: true });
-        return;
-      }
-      const user = await signIn(values);
+      const user = admin ? await signInAdmin(values) : await signIn(values);
       navigate(user.role === 'admin' ? '/admin/dashboard' : '/dashboard', { replace: true });
     } catch (requestError) { setError(getErrorMessage(requestError)); }
     finally { setBusy(false); }
@@ -75,7 +60,7 @@ export function LoginPage({ admin = false }) {
   return (
     <div className="auth-page"><div className="auth-decoration"><PublicBrand /><div className="auth-deco-copy"><span>WELCOME BACK</span><h1>Good to have<br />you <em>here.</em></h1><p>Your campus journey is waiting right where you left it.</p><div className="auth-deco-line" /></div><div className="auth-deco-footer">A smarter campus experience. <i className="bi bi-stars" /></div></div>
       <div className="auth-panel"><div className="auth-panel-inner"><Link className="back-home" to="/"><i className="bi bi-arrow-left" /> Back to home</Link><div className="auth-heading"><div className="eyebrow">{admin ? 'STAFF ACCESS' : 'STUDENT ACCESS'}</div><h2>{admin ? 'Administrator sign in' : 'Welcome back'}</h2><p>{admin ? 'Enter your email and password to continue.' : 'Enter your details to access your student portal.'}</p></div><Notice kind="danger">{error}</Notice><form onSubmit={submit} className="portal-form">
-        <label className="form-label">Email address</label><div className="input-icon-wrap"><i className="bi bi-envelope" /><input className="form-control" type={admin ? 'text' : 'email'} autoComplete="email" inputMode="email" required placeholder="you@college.edu" value={values.email} onChange={(e) => setValues({ ...values, email: e.target.value })} /></div>
+        <label className="form-label">Email address</label><div className="input-icon-wrap"><i className="bi bi-envelope" /><input className="form-control" type="email" autoComplete="email" inputMode="email" required placeholder="you@college.edu" value={values.email} onChange={(e) => setValues({ ...values, email: e.target.value })} /></div>
         <div className="label-row"><label className="form-label">Password</label>{!admin && <Link to="/forgot-password">Forgot password?</Link>}</div><div className="input-icon-wrap"><i className="bi bi-lock" /><input className="form-control" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required placeholder="Enter your password" value={values.password} onChange={(e) => setValues({ ...values, password: e.target.value })} /><button type="button" className="input-trailing" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'}><i className={`bi bi-eye${showPassword ? '-slash' : ''}`} /></button></div>
         <button className="btn btn-primary auth-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <i className="bi bi-arrow-right" /></button>
       </form>{!admin && <p className="auth-switch">New to SRKR Engineering College? <Link to="/register">Create an account</Link></p>}{admin && <p className="auth-switch"><Link to="/login">Student sign in</Link></p>}<div className="auth-security"><i className="bi bi-shield-lock" /> {admin ? 'Administrator workspace access.' : 'Your information is protected with secure encryption.'}</div></div></div>
